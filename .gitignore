@@ -107,3 +107,41 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# BEGIN unity vcs doctor
+# Unity ignore rules kept current by `unity vcs doctor --fix`. Managed block: edits here are overwritten. To opt out of a rule, negate it below this block (for example `!*.log`).
+*.obb
+.dirstamp
+/*_BackUpThisFolder_ButDontShipItWithYourGame/
+/*_BurstDebugInformation_DoNotShip/
+/[Aa]ssets/**/TDImportCache.meta
+/[Aa]ssets/**/TDImportCache/
+/[Aa]ssets/GeneratedLocalRepo.meta
+/[Aa]ssets/GeneratedLocalRepo/
+/[Aa]ssets/Plugins/Android/**/*.gradle.backup*
+/[Aa]ssets/Plugins/Android/**/local.properties
+/[Aa]ssets/Resources/PerformanceTestRunInfo.json
+/[Aa]ssets/Resources/PerformanceTestRunInfo.json.meta
+/[Aa]ssets/Resources/PerformanceTestRunSettings.json
+/[Aa]ssets/Resources/PerformanceTestRunSettings.json.meta
+/[Aa]ssets/_Recovery.meta
+/[Aa]ssets/_Recovery/
+tmpinst-dir.stamp
+# END unity vcs doctor
+
+# Agent scratch space: scripts, screenshots, reports and temporary files
+/.agent-work/
+/.codex/*.local.toml
+/.codex/cache/
+/.agents/*.local.json
+/.agents/cache/
+/.gemini/
+
+# Extra IDE & build artifacts
+.idea/
+*.exe
+
+# OS generated files
+.DS_Store
+Thumbs.db
+Desktop.ini

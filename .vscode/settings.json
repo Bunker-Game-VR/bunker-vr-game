@@ -1,0 +1,50 @@
+{
+  "files.exclude": {
+    "**/.DS_Store": true,
+    "**/.git": true,
+    "**/.vs": true,
+    "**/.gitmodules": true,
+    "**/.vsconfig": true,
+    "**/*.booproj": true,
+    "**/*.pidb": true,
+    "**/*.suo": true,
+    "**/*.user": true,
+    "**/*.userprefs": true,
+    "**/*.unityproj": true,
+    "**/*.meta": true,
+    "Library/": true,
+    "Temp/": true,
+    "Logs/": true,
+    "UserSettings/": true,
+    "obj/": true,
+    "Build/": true,
+    "Builds/": true,
+    ".utmp/": true
+  },
+  "search.exclude": {
+    "Library/**": true,
+    "Temp/**": true,
+    "Logs/**": true,
+    "UserSettings/**": true,
+    ".utmp/**": true,
+    ".agent-work/**": true,
+    "Build/**": true,
+    "Builds/**": true
+  },
+  "files.associations": {
+    "*.asset": "yaml",
+    "*.meta": "yaml",
+    "*.prefab": "yaml",
+    "*.unity": "yaml"
+  },
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.patterns": {
+    "*.sln": "*.csproj",
+    "*.slnx": "*.csproj"
+  },
+  "dotnet.defaultSolution": "bunker-vr-game.slnx",
+  "dotnet.enableWorkspaceBasedDevelopment": false
+}
