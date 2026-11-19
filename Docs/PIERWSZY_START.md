@@ -11,7 +11,7 @@ Ten poradnik jest dla każdego członka zespołu (Quba, Miłosz, Mikołaj, Domin
    - Opcjonalnie dla wygody: [GitHub Desktop](https://desktop.github.com/) (jeśli wolisz klikać zamiast pisać komendy w terminalu).
 2. **Unity Hub + dokładna wersja Unity `6000.7.0b9`**:
    - Zainstaluj [Unity Hub](https://unity.com/download).
-   - Zainstaluj wersję **dokładnie `6000.7.0b9`** (wszyscy musimy mieć tę samą wersję, żeby Unity nie przerabiało plików scen przy każdym otwarciu!).
+   - Zainstaluj wersję **dokładnie `6000.7.0b9`** (wszyscy musimy mieć tę samą wersję, żeby Unity nie przerabiało plików scen przy każdym otwarciu!). Podczas instalacji odznacz wszystkie `Add modules`.
    - Jeśli będziemy budować bezpośrednio na gogle Meta Quest (`.apk`), doinstaluj w Unity Hub moduł **Android Build Support** (wraz z SDK, NDK i OpenJDK).
 3. **Visual Studio Code (VS Code)**:
    - Pobierz [VS Code](https://code.visualstudio.com/).
