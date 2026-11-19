@@ -16,7 +16,7 @@ Ten poradnik jest dla każdego członka zespołu (Quba, Miłosz, Mikołaj, Domin
 3. **Visual Studio Code (VS Code)**:
    - Pobierz [VS Code](https://code.visualstudio.com/).
    - Po otwarciu folderu projektu w VS Code kliknij **"Install"** przy rekomendowanym rozszerzeniu **Unity** (`visualstudiotoolsforunity.vstuc`) — wyskoczy w prawym dolnym rogu.
-4. *(Opcjonalnie, jeśli pracujesz z agentem AI — Antigravity `agy` lub Codex)*:
+4. **Unity CLI**:
    - Zainstaluj **Unity CLI** w PowerShellu:
      ```powershell
      irm https://unity.com/install.ps1 | iex
