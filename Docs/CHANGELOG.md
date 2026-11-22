@@ -2,6 +2,17 @@
 
 Wszystkie istotne zmiany w projekcie zapisujemy tutaj chronologicznie.
 
+## [0.1.1-xr-fix] — 2026-11-22 — Automatyczne przełączanie VR (Meta Quest Link) vs Symulator PC
+
+### Dodane
+- `Assets/BunkerVR/Scripts/XR/XRSimulatorAutoBootstrapper.cs` + `XRSimulatorConfig.cs` (`Assets/BunkerVR/Data/Resources/XRSimulatorConfig.asset`) — automatycznie wykrywa przy starcie, czy aktywny jest prawdziwy headset VR (OpenXR / `XRDisplaySubsystem` / `XRHMD`). Jeśli headset jest podłączony, nie uruchamia symulatora (i usuwa ewentualne instancje); jeśli brak headsetu na PC, automatycznie uruchamia `XR Interaction Simulator`.
+- `Assets/BunkerVR/Scripts/XR/Editor/OpenXRMetaRuntimeAutoSelector.cs` — na komputerach z zainstalowanym Meta Quest Link (Oculus OpenXR) automatycznie preferuje runtime Oculus w trybie Play w Edytorze zamiast `System Default` / `SteamVR`.
+
+### Zmienione / Naprawione
+- `Assets/XRI/Settings/Resources/XRDeviceSimulatorSettings.asset` — wyłączono `m_AutomaticallyInstantiateSimulatorPrefab`, ponieważ domyślny loader XRI uruchamiał symulator bezwarunkowo również przy podłączonych goglach (co usuwało prawdziwe HMD przez `SimulatedDeviceLifecycleManager.removeOtherHMDDevices` i blokowało ruch głowy/kontrolerów).
+- `Assets/XR/Settings/OpenXRPackageSettings.asset` (Standalone) — zmieniono `renderMode` z `MultiPass` na `SinglePassInstanced` oraz włączono profil `MetaQuestTouchProControllerProfile` (obok `OculusTouchControllerProfile` i `MetaQuestTouchPlusControllerProfile`).
+- `Assets/BunkerVR/Scenes/Prototype.unity` — ustawiono `XROrigin.RequestedTrackingOriginMode = Floor` (`CameraYOffset = 1.6`), poprawiono `CharacterController` (`height = 1.6`, `center = (0, 0.88, 0)`, `radius = 0.2`, `skinWidth = 0.08`) oraz zamieniono cienki `MeshCollider` na `Plane` na pełny `BoxCollider` (`center = (0, -0.5, 0)`, `size = (10, 1, 10)`), aby gracz nie zapadał się pod podłogę.
+
 ## [0.1.0-init] — 2026-11-13 — Inicjalizacja i oczyszczenie workspace'u
 
 ### Dodane
