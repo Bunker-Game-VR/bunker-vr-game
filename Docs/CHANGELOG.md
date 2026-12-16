@@ -2,6 +2,24 @@
 
 Wszystkie istotne zmiany w projekcie zapisujemy tutaj chronologicznie.
 
+## [0.1.2-house-greybox] — 2026-12-16 — Greybox domu amerykańskiego + ukryty właz do schronu
+
+### Dodane / Zmienione
+- `Assets/BunkerVR/Scenes/Prototype.unity` — zbudowano kompletny greybox (same meshe bez materiałów) parterowego domu w amerykańskim stylu dla 4-osobowej rodziny (`14m × 10m`, wysokość sufitu `2.8m`, skala pod gracza `1.8m` / oczy `1.68m`) pod hierarchią `HouseGreybox`:
+  - **Salon z ukrytym włazem do schronu** (wycięcie w podłodze `1.4m × 1.4m`, szyb `2.2m` w dół z drabiną, otwarta klapa na zawiasach i zwinięty dywan obok, kanapa, fotel, szafka RTV z TV, regał).
+  - **Kuchnia i jadalnia** (blaty w kształcie L, zlew pod oknem, kuchenka z okapem, górne szafki, lodówka, regał spiżarniany, wyspa kuchenna ze stołkami, stół dla 4 osób, kredens, wyjście na taras).
+  - **Sypialnia rodziców** (duże łóżko, 2 szafki nocne, szafa, komoda, półki), **pokój dwójki dzieci** (2 łóżka, 2 biurka z krzesłami, półki, szafa), **łazienka** (wanna z prysznicem, toaleta, szafka z umywalką i lustrem, regał), **korytarz / wiatrołap** (ławka na buty, półka, konsola).
+  - **Zewnątrz**: ganek frontowy ze schodkami, kolumnami i zadaszeniem, tylny taras, ogród (`24m × 20m`) otoczony wysokim płotem `2.2m` z furtką, szopka ogrodowa, stół piknikowy, grządki, proste drzewa i żywopłoty.
+  - Dostosowano `XR Origin Hands (XR Rig)` do wzrostu `1.8m` (`CameraYOffset = 1.68`, `CharacterController.height = 1.80`), przeniesiono `TestGrabStation` na tylny taras i dodano `TeleportationArea` na wszystkich powierzchniach podłogi, ganku, tarasu i ogrodu.
+- **Poprawki poruszania, kolizji, cieni i lekkie materiały proceduralne:**
+  - `Assets/Settings/Project Configuration/{Performance,Quality} URP Config.asset` — zwiększono `shadowDistance` z `2.5m` do `35m` (`2` kaskady) oraz włączono `Additional Lights = PerPixel (4)`, co usunęło artefakt „cienia podążającego za graczem” i uruchomiło oświetlenie sufitowe w pokojach.
+  - `Assets/BunkerVR/Scripts/Player/VRPlayerBodyCollision.cs` — dodano skrypt synchronizujący `CharacterController` z pozycją głowy gracza i blokujący przechodzenie przez ściany/meble (zarówno w VR, jak i w symulatorze PC); zwiększono `DynamicMoveProvider.moveSpeed` z `2.5` do `4.2 m/s`.
+  - `Assets/BunkerVR/Art/Materials/House/ProceduralHouseSurface.shader` + 21 lekkich materiałów `.mat` (0 plików PNG / tekstur, proceduralny wzór triplanarny w przestrzeni świata: deski, siding, gont, tynk, płytki, beton, trawa, metal, tkaniny) nałożonych na cały dom i ogród.
+- **Prefaby przedmiotów do zbierania (`Assets/BunkerVR/Prefabs/Interactables/`):**
+  - Utworzono 11 prefabów z `XRGrabInteractable` (`VelocityTracking`, `useDynamicAttach`), realistyczną masą, tłumieniem i wspólnym `PhysMat_SupplyItem.physicsMaterial`: `Item_CannedFood`, `Item_WaterBottle`, `Item_FirstAidKit`, `Item_Radio`, `Item_Flashlight`, `Item_GasMask`, `Item_BugSpray`, `Item_BoardGame`, `Item_BatteryPack`, `Item_Toolbox`, `Item_Diary`.
+  - Rozmieszczono 26 instancji przedmiotów logicznie po wszystkich pokojach w `Prototype.unity` (`HouseGreybox/09_Supply_Items`).
+  - Zwiększono `m_AdditionalLightsPerObjectLimit` do `8` (usunięcie przeskakiwania jasności na podłodze), wyeliminowano Z-fighting przy włazie do schronu oraz zwiększono prędkość chodzenia w symulatorze PC (`m_BodyTranslateMultiplier = 16`).
+
 ## [0.1.1-xr-fix] — 2026-11-22 — Automatyczne przełączanie VR (Meta Quest Link) vs Symulator PC
 
 ### Dodane
