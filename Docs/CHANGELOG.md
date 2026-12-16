@@ -20,6 +20,7 @@ Wszystkie istotne zmiany w projekcie zapisujemy tutaj chronologicznie.
   - Rozmieszczono 26 instancji przedmiotów logicznie po wszystkich pokojach w `Prototype.unity` (`HouseGreybox/09_Supply_Items`).
   - Zwiększono `m_AdditionalLightsPerObjectLimit` do `8` (usunięcie przeskakiwania jasności na podłodze), wyeliminowano Z-fighting przy włazie do schronu oraz zwiększono prędkość chodzenia w symulatorze PC (`m_BodyTranslateMultiplier = 16`).
 - **Bliski zasięg chwytania (#221):** wyłączono `enableFarCasting` na wszystkich 4 `NearFarInteractor` (lewy/prawy kontroler oraz lewa/prawa dłoń) i ustawiono promień chwytu `SphereInteractionCaster.castRadius = 0.09 m`, dzięki czemu przedmioty trzeba fizycznie chwytać z bliska (teleportacja i poke działają bez zmian).
+- **Częstotliwość fizyki pod VR (#220):** zmieniono `Fixed Timestep` w `ProjectSettings/TimeManager.asset` z `0.02 s` (`50 Hz`) na `0.011111 s` (`90 Hz`, pod odświeżanie Meta Quest 3) oraz `Maximum Allowed Timestep` z `0.333 s` na `0.1 s` dla płynnego trzymania i rzucania przedmiotów bez szarpania.
 
 ## [0.1.1-xr-fix] — 2026-11-22 — Automatyczne przełączanie VR (Meta Quest Link) vs Symulator PC
 
