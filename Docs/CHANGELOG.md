@@ -19,6 +19,7 @@ Wszystkie istotne zmiany w projekcie zapisujemy tutaj chronologicznie.
   - Utworzono 11 prefabów z `XRGrabInteractable` (`VelocityTracking`, `useDynamicAttach`), realistyczną masą, tłumieniem i wspólnym `PhysMat_SupplyItem.physicsMaterial`: `Item_CannedFood`, `Item_WaterBottle`, `Item_FirstAidKit`, `Item_Radio`, `Item_Flashlight`, `Item_GasMask`, `Item_BugSpray`, `Item_BoardGame`, `Item_BatteryPack`, `Item_Toolbox`, `Item_Diary`.
   - Rozmieszczono 26 instancji przedmiotów logicznie po wszystkich pokojach w `Prototype.unity` (`HouseGreybox/09_Supply_Items`).
   - Zwiększono `m_AdditionalLightsPerObjectLimit` do `8` (usunięcie przeskakiwania jasności na podłodze), wyeliminowano Z-fighting przy włazie do schronu oraz zwiększono prędkość chodzenia w symulatorze PC (`m_BodyTranslateMultiplier = 16`).
+- **Bliski zasięg chwytania (#221):** wyłączono `enableFarCasting` na wszystkich 4 `NearFarInteractor` (lewy/prawy kontroler oraz lewa/prawa dłoń) i ustawiono promień chwytu `SphereInteractionCaster.castRadius = 0.09 m`, dzięki czemu przedmioty trzeba fizycznie chwytać z bliska (teleportacja i poke działają bez zmian).
 
 ## [0.1.1-xr-fix] — 2026-11-22 — Automatyczne przełączanie VR (Meta Quest Link) vs Symulator PC
 
