@@ -60,6 +60,8 @@ namespace BunkerVR.XR
 
             var instance = Object.Instantiate(prefab);
             instance.name = prefab.name;
+            if (instance.GetComponent<XRSimulatorPitchHandFollower>() == null)
+                instance.AddComponent<XRSimulatorPitchHandFollower>();
             Object.DontDestroyOnLoad(instance);
             Debug.Log("[BunkerVR] Brak podłączonego headsetu VR — uruchomiono XR Interaction Simulator do testów na PC.");
         }

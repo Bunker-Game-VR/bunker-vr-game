@@ -9,6 +9,7 @@ Shader "BunkerVR/ProceduralHouseSurface"
         _PatternStrength ("Pattern Strength", Range(0, 1)) = 0.35
         _Smoothness ("Smoothness", Range(0, 1)) = 0.25
         _Metallic ("Metallic", Range(0, 1)) = 0.0
+        [PerRendererData] _Highlight ("Hover Highlight", Range(0, 1)) = 0.0
     }
 
     SubShader
@@ -57,6 +58,7 @@ Shader "BunkerVR/ProceduralHouseSurface"
                 half _PatternStrength;
                 half _Smoothness;
                 half _Metallic;
+                half _Highlight;
             CBUFFER_END
 
             float Hash21(float2 p)
@@ -181,6 +183,9 @@ Shader "BunkerVR/ProceduralHouseSurface"
                 surfaceData.smoothness = _Smoothness;
                 surfaceData.occlusion = 1.0;
                 surfaceData.alpha = 1.0;
+                half ndotv = saturate(dot(n, inputData.viewDirectionWS));
+                half rim = pow(1.0 - ndotv, 2.0);
+                surfaceData.emission = half3(1.0, 0.90, 0.45) * _Highlight * (0.28 + rim * 0.65);
 
                 return UniversalFragmentPBR(inputData, surfaceData);
             }
