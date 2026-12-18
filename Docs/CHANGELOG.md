@@ -2,6 +2,18 @@
 
 Wszystkie istotne zmiany w projekcie zapisujemy tutaj chronologicznie.
 
+## [0.1.3-bunker-greybox] — 2026-12-17 — Podziemny bunkier (Faza 2) pod włazem salonu (#255)
+
+### Dodane / Zmienione
+- `Assets/BunkerVR/Scenes/Prototype.unity` — zbudowano podziemny schron atomowy (`UndergroundBunker`, wydłużony `8.2 m × 5.4 m × 2.7 m` wysokości, podłoga na `y = -4.20 m`) bezpośrednio pod włazem w salonie, z bezkolizyjnym (zero Z-fighting) szybem, stalowym kołnierzem sufitowym, drabiną sięgającą od salonu na samo dno bunkra oraz strefą zrzutu (`HatchDropZonePad`):
+  - **Puste regały na zapasy** (`02_Supply_Shelves` przy ścianie wschodniej — 2 szerokie regały gotowe na przedmioty zrzucone z góry, bez darmowych zapasów na start).
+  - **Biurko przetrwania** (`03_Survival_Desk_And_Diary`) z wydzieloną matą i gniazdem anteny pod radio przyniesione z domu, otwartym dziennikiem, poduszką z tuszem, dwoma fizycznymi pieczątkami (`Item_Stamp_YES`, `Item_Stamp_NO`), packą na karaluchy (`Item_FlySwatter`), lampką biurkową i tablicą z kalendarzem.
+  - **Strefa spania i zwierzaka** (`04_Bed_And_DayEnd`, `05_Pet_Corner`) — prycza z zagłówkiem i poduszką przy ścianie zachodniej, skrzynka nocna, ścienny włącznik końca dnia w zasięgu ręki, legowisko i miski dla zwierzaka oraz skrzynia.
+  - **Wygląd i media schronu** (`01_Bunker_Shell`, `06_Utilities_And_CockroachZone`) — żelbetowe ściany z ciemniejszą lamperią, 4 stalowe żebra konstrukcyjne, rury i kanał wentylacyjny z jednostką filtracji powietrza, 2 beczki z wodą, skrzynka bezpieczników, kratka odpływowa pod karaluchy i 3 ciepłe lampy sufitowe.
+- `Assets/BunkerVR/Art/Materials/Bunker/` — lekkie materiały proceduralne dla schronu (0 plików PNG).
+- `Assets/BunkerVR/Prefabs/Interactables/` — dodano 3 nowe prefaby do podnoszenia: `Item_Stamp_YES.prefab`, `Item_Stamp_NO.prefab`, `Item_FlySwatter.prefab`.
+- `Assets/BunkerVR/Scripts/Bunker/BunkerLadderTeleporter.cs` — dodano dwukierunkową teleportację testową między salonem a bunkrem (`HatchTeleport_GoDown` nad włazem w salonie i `LadderTeleport_GoUp` przy drabinie na dole): stanie w strefie przez `3 s` przenosi gracza na dół lub z powrotem na górę (z zabezpieczeniem przed natychmiastowym powrotem i resetem kolizji `VRPlayerBodyCollision.NotifyTeleported()`).
+
 ## [0.1.2-house-greybox] — 2026-12-16 — Greybox domu amerykańskiego + ukryty właz do schronu
 
 ### Dodane / Zmienione

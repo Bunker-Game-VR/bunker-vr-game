@@ -68,6 +68,14 @@ namespace BunkerVR.Player
             Application.onBeforeRender -= ResolveBodyAndHands;
         }
 
+        /// <summary>
+        /// Resets previous-frame position tracking after an intentional teleport (e.g. bunker ladder).
+        /// </summary>
+        public void NotifyTeleported()
+        {
+            _hasLastPos = false;
+        }
+
         private void OnDestroy()
         {
             if (_fadeMaterial != null)
