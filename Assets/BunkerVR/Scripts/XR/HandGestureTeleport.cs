@@ -48,6 +48,8 @@ namespace BunkerVR.XR
         private Material _invalidMat;
 
         private bool _wasPinching;
+        private bool _wasAiming;
+        private bool _prevAllowSelect = true;
         private float _cooldownUntil;
         private bool _hasValidHit;
         private Vector3 _validHitPos;
@@ -69,6 +71,7 @@ namespace BunkerVR.XR
 
         private void OnDisable()
         {
+            RestoreHandSelect();
             SetVisualsActive(false);
         }
 
@@ -125,8 +128,17 @@ namespace BunkerVR.XR
             if (!palmFacingUp || !handOpen)
             {
                 _wasPinching = false;
+                RestoreHandSelect();
                 SetVisualsActive(false);
                 return;
+            }
+
+            // Suppress NearFarInteractor's pinch-select while in palm-up teleport aim mode so they never conflict!
+            if (!_wasAiming && _handInteractor != null)
+            {
+                _prevAllowSelect = _handInteractor.allowSelect;
+                _handInteractor.allowSelect = false;
+                _wasAiming = true;
             }
 
             // Aim direction: forward from palm tilted slightly upward for comfortable arc
@@ -212,11 +224,23 @@ namespace BunkerVR.XR
             if (!joint.TryGetPose(out Pose localPose))
                 return false;
 
-            Transform originT = _xrOrigin.Origin != null ? _xrOrigin.Origin.transform : transform;
+            // XRHandSkeletonDriver poses live in CameraFloorOffsetObject space!
+            Transform space = _xrOrigin.CameraFloorOffsetObject != null
+                ? _xrOrigin.CameraFloorOffsetObject.transform
+                : (_xrOrigin.Origin != null ? _xrOrigin.Origin.transform : transform);
             worldPose = new Pose(
-                originT.TransformPoint(localPose.position),
-                originT.rotation * localPose.rotation);
+                space.TransformPoint(localPose.position),
+                space.rotation * localPose.rotation);
             return true;
+        }
+
+        private void RestoreHandSelect()
+        {
+            if (_wasAiming && _handInteractor != null)
+            {
+                _handInteractor.allowSelect = _prevAllowSelect;
+                _wasAiming = false;
+            }
         }
 
         private bool EnsureHandSubsystem()

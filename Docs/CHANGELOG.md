@@ -2,6 +2,24 @@
 
 Wszystkie istotne zmiany w projekcie zapisujemy tutaj chronologicznie.
 
+## [0.1.5-alyx-grab] — 2026-12-19 — System chwytania i fizycznej wagi w stylu Half-Life: Alyx (#264)
+
+### Dodane / Zmienione
+- **`Assets/BunkerVR/Scripts/XR/AlyxGrabInteractable.cs` (#265, #266, #267):**
+  - Zastąpiono domyślne śledzenie `XRGrabInteractable` na wszystkich **14 prefabach** w `Assets/BunkerVR/Prefabs/Interactables/` autorskim kontrolerem PD (krytycznie tłumionym, $\zeta = 1.05$) w **układzie lokomocji gracza** (*locomotion-frame carry*): bieganie, chodzenie, obrót i teleportacja przenoszą trzymany przedmiot `1:1` z ciałem gracza bez gumowego „dolatywania po łuku”, przy jednoczesnym zachowaniu pełnych kolizji ze ścianami i wagi przy ruchu samej dłoni.
+  - Wprowadzono **4 klasy wagi `AlyxWeightClass`** (wzorowane na *Half-Life: Alyx*):
+    - `Light` (puszki, butelka, latarka, pieczątki): żwawe `1:1` (`20 Hz`), łatwe podrzucanie i łapanie w locie.
+    - `Medium` (apteczka, maska, dziennik, gra): lekki, wyczuwalny ciężar (`13 Hz`).
+    - `HeavyDraggable` (`Item_Radio`, `Item_Toolbox`): w jednej ręce wyraźnie ciążą w dół (`13 cm` zwisu + `12°` pochylenia + ograniczona siła), a po chwyceniu **drugą ręką** zyskują pełną stabilność bez zwisu i bezbłędną orientację 3-DOF (pełna rama ortonormalna bez osobliwości `180°`).
+    - `TwoHandRequired` (gotowa klasa pod ciężkie beczki/skrzynie/krzesła): w jednej ręce nie da się ich unieść przeciw grawitacji (można tylko szurać/przesuwać po podłodze); dopiero dwie ręce odblokowują podnoszenie.
+  - Dodano **wyślizgiwanie się z dłoni (*break distance*)** z krótką wibracją haptyczną na kontrolerach VR **wyłącznie przy fizycznym zaczepieniu o przeszkodę** (`IsCollidingWithWorld`) lub próbie uniesienia jedną ręką obiektu `TwoHandRequired` — lekkie i średnie przedmioty nigdy nie wypadają w powietrzu od gwałtownego machania.
+  - Własny bufor rzutów (`65–75 ms`, ważony pikiem prędkości + obrót nadgarstka $\omega \times r$ + skalowanie masą $1.12/\sqrt{m}$).
+- **`Assets/BunkerVR/Art/Materials/House/ProceduralHouseSurface.shader`:** przełączono triplanarne UV z przestrzeni świata na **przestrzeń lokalną w metrach** (niezależną od skali obiektu), dzięki czemu tekstury na ruchomych przedmiotach (`Item_Radio`, krzesła, dziennik) nie „pływają” podczas noszenia i obracania.
+- **Fizyczne, przesuwalne meble w `Prototype.unity` (#275):** zamieniono 9 mebli (`DiningChair_1..4`, `BarStool_1..2`, `KidsChair_1..2`, `Armchair`) na dynamiczne `Rigidbody` + `AlyxGrabInteractable (TwoHandRequired)` oraz dodano delikatne popychanie mebli ciałem (`OnControllerColliderHit` w `VRPlayerBodyCollision.cs`) — krzesła można popychać wchodząc w nie, przesuwać po podłodze 1 ręką albo podnieść i przenieść 2 rękami.
+- **`Assets/BunkerVR/Scripts/XR/AlyxVisualHandController.cs` (#265, #267):** podpięto pod `Left/Right Controller Visual` w `Prototype.unity` — zapamiętuje bazową orientację modelu kontrolera (zero odwracania przy chwycie), trzyma chwyt w `onBeforeRender` i wspomaga łapanie podrzuconych przedmiotów w locie (`0.24 m`).
+- **`Assets/BunkerVR/Scripts/XR/HandFistGrab.cs` (#268) i `HandGestureTeleport.cs` (#261):** `StartManualInteraction` / `EndManualInteraction`, przestrzeń `CameraFloorOffsetObject`, ścisły filtr do `XRGrabInteractable` i blokada chwytu podczas celowania teleportem z dłoni.
+- **`Assets/BunkerVR/Scripts/XR/XRSimulatorPitchHandFollower.cs`:** sterowanie obiema rękami w symulatorze PC (**LPM** = prawa ręka, **F** = lewa ręka — bez konfliktu z `Q`/`E` podnoszącym kamerę HMD!), z automatycznym wsparciem chwycenia drugą ręką ciężkiego przedmiotu trzymanego już w pierwszej.
+
 ## [0.1.4-vr-key-fixes] — 2026-12-19 — Krytyczne poprawki po testach w goglach VR (#259)
 
 ### Naprawione

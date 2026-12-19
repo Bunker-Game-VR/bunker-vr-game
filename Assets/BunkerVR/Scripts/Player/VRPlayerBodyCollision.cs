@@ -310,12 +310,45 @@ namespace BunkerVR.Player
             _fadeRenderer.enabled = false;
         }
 
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            var rb = hit.collider != null ? hit.collider.attachedRigidbody : null;
+            if (rb == null || rb.isKinematic)
+                return;
+
+            // Only push horizontally (never launch furniture downward into the floor or upward into the air)
+            if (hit.moveDirection.y < -0.35f)
+                return;
+
+            Vector3 pushDir = new Vector3(hit.moveDirection.x, 0f, hit.moveDirection.z);
+            if (pushDir.sqrMagnitude < 0.001f)
+                return;
+
+            // Heavy furniture (>= 10 kg) barely scrapes when bumped — player must grab it to move it cleanly!
+            float maxNudgeSpeed = rb.mass >= 10f
+                ? Mathf.Clamp(1.8f / rb.mass, 0.04f, 0.16f)
+                : Mathf.Clamp(0.75f / Mathf.Max(rb.mass * 0.35f, 1f), 0.12f, 0.45f);
+            float pushForce = rb.mass >= 10f ? 10f : 16f;
+
+            float curAlong = Vector3.Dot(new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z), pushDir.normalized);
+            if (curAlong < maxNudgeSpeed)
+                rb.AddForce(pushDir.normalized * pushForce, ForceMode.Force);
+        }
+
         private bool IsSolidStaticObstacle(Collider col, float baseY)
         {
             if (col == null || col == _cc || col == _probeCollider)
                 return false;
             if (col.attachedRigidbody != null)
-                return false;
+            {
+                // Treat heavy grounded furniture (>= 10 kg, not currently carried in 2 hands) as solid
+                // so the player NEVER walks inside or gets tangled in a chair!
+                if (col.attachedRigidbody.mass < 10f)
+                    return false;
+                var alyx = col.attachedRigidbody.GetComponent<BunkerVR.XR.AlyxGrabInteractable>();
+                if (alyx != null && alyx.isSelected && alyx.interactorsSelecting.Count >= 2)
+                    return false;
+            }
             if (col.bounds.max.y <= baseY + stepClearance)
                 return false;
             return true;

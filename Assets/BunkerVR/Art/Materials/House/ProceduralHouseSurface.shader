@@ -14,7 +14,7 @@ Shader "BunkerVR/ProceduralHouseSurface"
 
     SubShader
     {
-        Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" }
+        Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" "DisableBatching"="True" }
         LOD 200
 
         Pass
@@ -43,9 +43,11 @@ Shader "BunkerVR/ProceduralHouseSurface"
 
             struct Varyings
             {
-                float4 positionCS : SV_POSITION;
-                float3 positionWS : TEXCOORD0;
-                float3 normalWS   : TEXCOORD1;
+                float4 positionCS     : SV_POSITION;
+                float3 positionWS     : TEXCOORD0;
+                float3 normalWS       : TEXCOORD1;
+                float3 localPosMeters : TEXCOORD2;
+                float3 localNormal    : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -145,6 +147,15 @@ Shader "BunkerVR/ProceduralHouseSurface"
                 OUT.positionCS = posInputs.positionCS;
                 OUT.positionWS = posInputs.positionWS;
                 OUT.normalWS = normInputs.normalWS;
+
+                // Scale-independent object-space coordinates in meters (DisableBatching=True keeps unity_ObjectToWorld
+                // exact under SRP Batcher -> zero camera/frustum texture jumping AND zero swimming on movable props!)
+                float3 axisX = float3(unity_ObjectToWorld._m00, unity_ObjectToWorld._m10, unity_ObjectToWorld._m20);
+                float3 axisY = float3(unity_ObjectToWorld._m01, unity_ObjectToWorld._m11, unity_ObjectToWorld._m21);
+                float3 axisZ = float3(unity_ObjectToWorld._m02, unity_ObjectToWorld._m12, unity_ObjectToWorld._m22);
+                float3 objScale = float3(length(axisX), length(axisY), length(axisZ));
+                OUT.localPosMeters = IN.positionOS.xyz * objScale;
+                OUT.localNormal = normalize(IN.normalOS);
                 return OUT;
             }
 
@@ -154,16 +165,16 @@ Shader "BunkerVR/ProceduralHouseSurface"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(IN);
 
                 float3 n = normalize(IN.normalWS);
-                float3 an = abs(n);
+                float3 ln = abs(normalize(IN.localNormal));
 
-                // World-space triplanar UVs (zero UV stretching on scaled Unity Cubes!)
+                // Object-space meter triplanar UVs (glued to movable props, zero stretching on scaled boxes!)
                 float2 uv;
-                if (an.y >= an.x && an.y >= an.z)
-                    uv = IN.positionWS.xz;
-                else if (an.x >= an.z)
-                    uv = IN.positionWS.zy;
+                if (ln.y >= ln.x && ln.y >= ln.z)
+                    uv = IN.localPosMeters.xz;
+                else if (ln.x >= ln.z)
+                    uv = IN.localPosMeters.zy;
                 else
-                    uv = IN.positionWS.xy;
+                    uv = IN.localPosMeters.xy;
 
                 float pat = EvalPattern(uv * _PatternScale, (int)round(_PatternType));
                 half3 albedo = lerp(_SecondaryColor.rgb, _BaseColor.rgb, lerp(0.5, pat, _PatternStrength));
