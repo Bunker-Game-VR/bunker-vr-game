@@ -324,12 +324,14 @@ namespace BunkerVR.XR
 
                 targetRot = attach.rotation * Quaternion.Inverse(_primaryRotOffset);
 
-                // For unliftable TwoHandRequired furniture dragged with 1 hand: keep rotation YAW-ONLY
-                // so a small hand tilt never flips a chair onto its back while sliding it across the floor!
+                // For unliftable TwoHandRequired furniture dragged with 1 hand: keep mostly upright with
+                // gentle tilt allowed (+/- 18 deg) so you can slide or rock/tip a chair without it instantly flipping on a 5-deg turn!
                 if (tier == AlyxWeightClass.TwoHandRequired)
                 {
-                    float targetYaw = targetRot.eulerAngles.y;
-                    targetRot = Quaternion.Euler(0f, targetYaw, 0f);
+                    Vector3 e = targetRot.eulerAngles;
+                    float pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, e.x) * 0.35f, -18f, 18f);
+                    float roll = Mathf.Clamp(Mathf.DeltaAngle(0f, e.z) * 0.35f, -18f, 18f);
+                    targetRot = Quaternion.Euler(pitch, e.y, roll);
                 }
 
                 targetPos = attach.position - targetRot * _primaryOffsetMeters;
@@ -421,12 +423,12 @@ namespace BunkerVR.XR
 
             if (tier == AlyxWeightClass.TwoHandRequired && !twoHands)
             {
-                // Alyx heavy furniture in 1 hand: smooth upright floor slide/yaw drag, CANNOT lift against gravity!
-                freqHz = 4.2f;
-                maxAccel = 14f;
-                maxRelSpeed = 2.0f;
-                maxAngAccel = 18f;
-                maxRelAngSpeed = 3.2f;
+                // Alyx heavy furniture in 1 hand: overcomes floor friction (0.55g) for weighty floor drag & slight rocking, CANNOT lift!
+                freqHz = 5.2f;
+                maxAccel = 20f;
+                maxRelSpeed = 2.4f;
+                maxAngAccel = 20f;
+                maxRelAngSpeed = 3.5f;
                 clampUpwardLift = true;
             }
             else if (tier == AlyxWeightClass.HeavyDraggable && !twoHands)

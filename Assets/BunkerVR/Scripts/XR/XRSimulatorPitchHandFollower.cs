@@ -1,4 +1,5 @@
 #if UNITY_EDITOR || UNITY_STANDALONE_WIN
+using System.Reflection;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -11,10 +12,11 @@ namespace BunkerVR.XR
 {
     /// <summary>
     /// PC-only ergonomics helper for XR Interaction Simulator (never runs on real VR headsets):
-    /// - Hands follow camera pitch naturally; mouse scroll adjusts reach distance.
-    /// - Left Ctrl smoothly crouches (only touches CameraOffset.y while crouching/returning).
-    /// - Hold LPM = Right Hand grab/release, Hold F = Left Hand grab/release (F avoids Q/E HMD vertical
-    ///   elevation in Unity's XRInteractionSimulator!) — supports TWO-HANDED carrying of heavy items on PC!
+    /// - Works seamlessly in BOTH Controller mode AND Simulated Hand Tracking mode (press Tab to toggle!).
+    /// - Hands/Controllers follow camera pitch naturally; mouse scroll adjusts reach distance.
+    /// - WASD always moves the player; Left Ctrl smoothly crouches.
+    /// - Hold LPM = Right Hand grab/release, Hold F = Left Hand grab/release — supports TWO-HANDED
+    ///   carrying of heavy items (Radio, Toolbox, Chairs) in both Controller and Hand modes!
     /// </summary>
     // Must run BEFORE XRInteractionManager (-105) so NearFarInteractor hover/grab sphere-casts use the aimed hand pose!
     [DefaultExecutionOrder(-120)]
@@ -34,13 +36,27 @@ namespace BunkerVR.XR
 
         private XROrigin _xrOrigin;
         private Transform _cameraOffset;
+
+        // Controller rig nodes
         private Transform _leftController;
         private Transform _rightController;
-        private NearFarInteractor _leftInteractor;
-        private NearFarInteractor _rightInteractor;
+        private NearFarInteractor _leftCtrlInteractor;
+        private NearFarInteractor _rightCtrlInteractor;
         private AlyxVisualHandController _leftVisualHand;
         private AlyxVisualHandController _rightVisualHand;
+
+        // Hand-tracking rig nodes (activated when user presses Tab to switch simulator to Hands)
+        private Transform _leftHand;
+        private Transform _rightHand;
+        private Transform _leftHandWrist;
+        private Transform _rightHandWrist;
+        private Transform _leftHandPinchPose;
+        private Transform _rightHandPinchPose;
+        private NearFarInteractor _leftHandInteractor;
+        private NearFarInteractor _rightHandInteractor;
+
         private XRInteractionSimulator _simulator;
+        private MethodInfo _switchDeviceModeMethod;
 
         private float _standingOffsetY;
         private float _currentCrouchY;
@@ -54,9 +70,22 @@ namespace BunkerVR.XR
             if (_simulator != null)
             {
                 // Disable built-in mouse-scroll Z movement so scroll ONLY adjusts hand reach distance,
-                // and disable Q/E vertical camera flying (use Left Ctrl to crouch instead).
+                // disable Q/E vertical camera flying (use Left Ctrl to crouch instead),
+                // and disable device-target cycling so WASD ALWAYS moves the player (never hijacked by a hand!).
                 _simulator.mouseScrollInput.inputSourceMode = XRInputValueReader.InputSourceMode.Unused;
                 _simulator.translateYSpeed = 0f;
+                if (_simulator.cycleDevicesInput != null)
+                    _simulator.cycleDevicesInput.inputSourceMode = XRInputButtonReader.InputSourceMode.Unused;
+                if (_simulator.toggleManipulateLeftInput != null)
+                    _simulator.toggleManipulateLeftInput.inputSourceMode = XRInputButtonReader.InputSourceMode.Unused;
+                if (_simulator.toggleManipulateRightInput != null)
+                    _simulator.toggleManipulateRightInput.inputSourceMode = XRInputButtonReader.InputSourceMode.Unused;
+
+                if (_simulator.deviceLifecycleManager != null)
+                {
+                    _switchDeviceModeMethod = _simulator.deviceLifecycleManager.GetType()
+                        .GetMethod("SwitchDeviceMode", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                }
             }
         }
 
@@ -69,8 +98,7 @@ namespace BunkerVR.XR
         private void OnDisable()
         {
             Application.onBeforeRender -= ApplyHandTransforms;
-            EndManual(_rightInteractor, ref _rightManualActive);
-            EndManual(_leftInteractor, ref _leftManualActive);
+            EndAllManual();
         }
 
         private void LateUpdate()
@@ -86,10 +114,13 @@ namespace BunkerVR.XR
             if (!EnsureReferences())
                 return;
 
+            NearFarInteractor activeRight = GetActiveRightInteractor();
+            NearFarInteractor activeLeft = GetActiveLeftInteractor();
+
             // Sync flags if Alyx break-distance slipped an item out of a hand
-            if (_rightManualActive && (_rightInteractor == null || !_rightInteractor.hasSelection))
+            if (_rightManualActive && (activeRight == null || !activeRight.hasSelection))
                 _rightManualActive = false;
-            if (_leftManualActive && (_leftInteractor == null || !_leftInteractor.hasSelection))
+            if (_leftManualActive && (activeLeft == null || !activeLeft.hasSelection))
                 _leftManualActive = false;
 
             var mouse = Mouse.current;
@@ -125,31 +156,70 @@ namespace BunkerVR.XR
 
             ApplyHandTransforms();
 
-            // LPM = Right Hand manual grab (always force-end manual interaction when button is up -> NEVER gets stuck!)
+            // Tab = cleanly toggle PC Simulator between Controllers and 3D Simulated Hands (without hijacking WASD!)
+            if (kb != null && kb.tabKey.wasPressedThisFrame)
+                ToggleControllerHandMode();
+
+            // LPM = Right Hand/Controller manual grab (always force-end when released -> NEVER gets stuck!)
             if (mouse != null)
             {
                 if (mouse.leftButton.wasPressedThisFrame && !_rightManualActive)
-                    TryStartManual(_rightInteractor, _leftInteractor, ref _rightManualActive);
+                    TryStartManual(activeRight, activeLeft, ref _rightManualActive);
                 else if (!mouse.leftButton.isPressed)
                 {
-                    if (_rightInteractor != null && _rightInteractor.isPerformingManualInteraction)
-                        _rightInteractor.EndManualInteraction();
+                    EndManualIfActive(_rightCtrlInteractor);
+                    EndManualIfActive(_rightHandInteractor);
                     _rightManualActive = false;
                 }
             }
 
-            // F = Left Hand manual grab (always force-end manual interaction when F is up -> NEVER gets stuck!)
+            // F = Left Hand/Controller manual grab (avoids Q/E HMD elevation in XRInteractionSimulator!)
             if (kb != null)
             {
                 if (kb.fKey.wasPressedThisFrame && !_leftManualActive)
-                    TryStartManual(_leftInteractor, _rightInteractor, ref _leftManualActive);
+                    TryStartManual(activeLeft, activeRight, ref _leftManualActive);
                 else if (!kb.fKey.isPressed)
                 {
-                    if (_leftInteractor != null && _leftInteractor.isPerformingManualInteraction)
-                        _leftInteractor.EndManualInteraction();
+                    EndManualIfActive(_leftCtrlInteractor);
+                    EndManualIfActive(_leftHandInteractor);
                     _leftManualActive = false;
                 }
             }
+        }
+
+        private void ToggleControllerHandMode()
+        {
+            if (_simulator == null || _simulator.deviceLifecycleManager == null)
+                return;
+
+            if (_switchDeviceModeMethod == null)
+            {
+                _switchDeviceModeMethod = _simulator.deviceLifecycleManager.GetType()
+                    .GetMethod("SwitchDeviceMode", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            }
+
+            if (_switchDeviceModeMethod != null)
+            {
+                EndAllManual();
+                _switchDeviceModeMethod.Invoke(_simulator.deviceLifecycleManager, null);
+                // Reset hand root local offsets when switching modes so hands/controllers start clean
+                if (_leftHand != null) { _leftHand.localPosition = Vector3.zero; _leftHand.localRotation = Quaternion.identity; }
+                if (_rightHand != null) { _rightHand.localPosition = Vector3.zero; _rightHand.localRotation = Quaternion.identity; }
+            }
+        }
+
+        private NearFarInteractor GetActiveRightInteractor()
+        {
+            if (_rightHandInteractor != null && _rightHandInteractor.isActiveAndEnabled)
+                return _rightHandInteractor;
+            return _rightCtrlInteractor;
+        }
+
+        private NearFarInteractor GetActiveLeftInteractor()
+        {
+            if (_leftHandInteractor != null && _leftHandInteractor.isActiveAndEnabled)
+                return _leftHandInteractor;
+            return _leftCtrlInteractor;
         }
 
         private void TryStartManual(NearFarInteractor interactor, NearFarInteractor otherHand, ref bool flag)
@@ -163,7 +233,6 @@ namespace BunkerVR.XR
             {
                 if (hovered[i] is IXRSelectInteractable selectable)
                 {
-                    // If stealing a Single-select item from the other hand, cleanly end the other hand's manual interaction first!
                     if (selectable.selectMode == InteractableSelectMode.Single &&
                         otherHand != null && otherHand.isPerformingManualInteraction &&
                         ReferenceEquals(otherHand.firstInteractableSelected, selectable))
@@ -178,7 +247,7 @@ namespace BunkerVR.XR
             }
 
             // 2. Two-handed assist on PC Simulator: if the OTHER hand is already holding a two-handed
-            //    AlyxGrabInteractable within 0.40m of this hand, grab it with the second hand!
+            //    AlyxGrabInteractable within 0.45m of this hand, grab it with the second hand!
             if (otherHand != null && otherHand.hasSelection)
             {
                 var otherSelected = otherHand.firstInteractableSelected as AlyxGrabInteractable;
@@ -194,11 +263,20 @@ namespace BunkerVR.XR
             }
         }
 
-        private static void EndManual(NearFarInteractor interactor, ref bool flag)
+        private static void EndManualIfActive(NearFarInteractor interactor)
         {
-            if (flag && interactor != null && interactor.isPerformingManualInteraction)
+            if (interactor != null && interactor.isPerformingManualInteraction)
                 interactor.EndManualInteraction();
-            flag = false;
+        }
+
+        private void EndAllManual()
+        {
+            EndManualIfActive(_rightCtrlInteractor);
+            EndManualIfActive(_leftCtrlInteractor);
+            EndManualIfActive(_rightHandInteractor);
+            EndManualIfActive(_leftHandInteractor);
+            _rightManualActive = false;
+            _leftManualActive = false;
         }
 
         private void ApplyHandTransforms()
@@ -212,22 +290,65 @@ namespace BunkerVR.XR
             var cam = _xrOrigin.Camera.transform;
             Vector3 basePos = cam.position + cam.forward * reachDistance + cam.up * verticalOffset;
             Quaternion aimRot = cam.rotation;
+            Vector3 desiredLeftPos = basePos - cam.right * lateralSpread;
+            Vector3 desiredRightPos = basePos + cam.right * lateralSpread;
 
+            // Controller mode
             if (_leftController != null && _leftController.gameObject.activeInHierarchy)
             {
-                _leftController.position = basePos - cam.right * lateralSpread;
+                _leftController.position = desiredLeftPos;
                 _leftController.rotation = aimRot;
             }
-
             if (_rightController != null && _rightController.gameObject.activeInHierarchy)
             {
-                _rightController.position = basePos + cam.right * lateralSpread;
+                _rightController.position = desiredRightPos;
                 _rightController.rotation = aimRot;
             }
 
-            // Deterministically re-apply visual hand coupling AFTER moving controller parents so visuals NEVER pull off grabbed objects!
+            // Simulated Hand Tracking mode (Tab in XR Interaction Simulator):
+            // Align the actual 3D wrist (XRHandSkeletonDriver.rootTransform), Pinch Grab Pose (which drives
+            // SphereInteractionCaster & InteractionAttachController!), AND Near-Far Interactor right in the palm!
+            if (_leftHand != null && _leftHand.gameObject.activeInHierarchy)
+            {
+                PositionSimulatedHandRoot(_leftHand, _leftHandWrist, _leftHandPinchPose, _leftHandInteractor, desiredLeftPos, aimRot);
+            }
+            if (_rightHand != null && _rightHand.gameObject.activeInHierarchy)
+            {
+                PositionSimulatedHandRoot(_rightHand, _rightHandWrist, _rightHandPinchPose, _rightHandInteractor, desiredRightPos, aimRot);
+            }
+
+            // Deterministically re-apply visual hand coupling AFTER moving controller parents
             if (_leftVisualHand != null) _leftVisualHand.ApplyCoupledPoseOnly();
             if (_rightVisualHand != null) _rightVisualHand.ApplyCoupledPoseOnly();
+        }
+
+        private static void PositionSimulatedHandRoot(Transform handRoot, Transform wrist, Transform pinchPose, NearFarInteractor interactor, Vector3 desiredWorldPos, Quaternion desiredWorldRot)
+        {
+            // Keep handRoot.localRotation = identity! XRInteractionSimulator ALREADY rotates L_Wrist/R_Wrist
+            // with camera yaw inside XRHandSubsystem — rotating handRoot too caused 2x double-rotation!
+            handRoot.localRotation = Quaternion.identity;
+            if (wrist != null)
+            {
+                Vector3 deltaPos = desiredWorldPos - wrist.position;
+                handRoot.position += deltaPos;
+            }
+            else
+            {
+                handRoot.position = desiredWorldPos;
+            }
+
+            // Place Pinch Grab Pose (used by InteractionAttachController & SphereInteractionCaster) directly inside the 3D palm!
+            if (pinchPose != null)
+            {
+                pinchPose.position = desiredWorldPos;
+                pinchPose.rotation = desiredWorldRot;
+            }
+
+            if (interactor != null)
+            {
+                interactor.transform.position = desiredWorldPos;
+                interactor.transform.rotation = desiredWorldRot;
+            }
         }
 
         private bool EnsureReferences()
@@ -245,11 +366,37 @@ namespace BunkerVR.XR
 
             _leftController = _cameraOffset.Find("Left Controller");
             _rightController = _cameraOffset.Find("Right Controller");
-            _leftInteractor = _leftController != null ? _leftController.GetComponentInChildren<NearFarInteractor>(true) : null;
-            _rightInteractor = _rightController != null ? _rightController.GetComponentInChildren<NearFarInteractor>(true) : null;
+            _leftCtrlInteractor = _leftController != null ? _leftController.GetComponentInChildren<NearFarInteractor>(true) : null;
+            _rightCtrlInteractor = _rightController != null ? _rightController.GetComponentInChildren<NearFarInteractor>(true) : null;
             _leftVisualHand = _leftController != null ? _leftController.GetComponentInChildren<AlyxVisualHandController>(true) : null;
             _rightVisualHand = _rightController != null ? _rightController.GetComponentInChildren<AlyxVisualHandController>(true) : null;
+
+            _leftHand = _cameraOffset.Find("Left Hand");
+            _rightHand = _cameraOffset.Find("Right Hand");
+            _leftHandPinchPose = _leftHand != null ? _leftHand.Find("Pinch Grab Pose") : null;
+            _rightHandPinchPose = _rightHand != null ? _rightHand.Find("Pinch Grab Pose") : null;
+            _leftHandInteractor = _leftHand != null ? _leftHand.GetComponentInChildren<NearFarInteractor>(true) : null;
+            _rightHandInteractor = _rightHand != null ? _rightHand.GetComponentInChildren<NearFarInteractor>(true) : null;
+            _leftHandWrist = FindHandWrist(_leftHand);
+            _rightHandWrist = FindHandWrist(_rightHand);
             return true;
+        }
+
+        private static Transform FindHandWrist(Transform handRoot)
+        {
+            if (handRoot == null) return null;
+            var drivers = handRoot.GetComponentsInChildren<UnityEngine.XR.Hands.XRHandSkeletonDriver>(true);
+            for (int i = 0; i < drivers.Length; i++)
+            {
+                if (drivers[i] != null && drivers[i].rootTransform != null && drivers[i].gameObject.activeSelf)
+                    return drivers[i].rootTransform;
+            }
+            for (int i = 0; i < drivers.Length; i++)
+            {
+                if (drivers[i] != null && drivers[i].rootTransform != null)
+                    return drivers[i].rootTransform;
+            }
+            return handRoot.Find("Pinch Grab Pose");
         }
     }
 }

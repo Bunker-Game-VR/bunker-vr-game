@@ -77,6 +77,8 @@ namespace BunkerVR.XR
         private Transform _rightVis;
         private NearFarInteractor _leftInteractor;
         private NearFarInteractor _rightInteractor;
+        private NearFarInteractor _leftHandInteractor;
+        private NearFarInteractor _rightHandInteractor;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoCreate()
@@ -140,24 +142,27 @@ namespace BunkerVR.XR
             if (_leftCtrl != null) s.lCtrlPos = _leftCtrl.position;
             if (_leftVis != null) s.lVisPos = _leftVis.position;
 
+            var rInt = (_rightHandInteractor != null && _rightHandInteractor.isActiveAndEnabled) ? _rightHandInteractor : _rightInteractor;
+            var lInt = (_leftHandInteractor != null && _leftHandInteractor.isActiveAndEnabled) ? _leftHandInteractor : _leftInteractor;
+
             AlyxGrabInteractable activeItem = null;
-            if (_rightInteractor != null)
+            if (rInt != null)
             {
-                s.rManual = _rightInteractor.isPerformingManualInteraction;
-                if (_rightInteractor.hasSelection && _rightInteractor.firstInteractableSelected != null)
+                s.rManual = rInt.isPerformingManualInteraction;
+                if (rInt.hasSelection && rInt.firstInteractableSelected != null)
                 {
-                    s.rHeld = _rightInteractor.firstInteractableSelected.transform.name;
-                    activeItem = _rightInteractor.firstInteractableSelected as AlyxGrabInteractable;
+                    s.rHeld = rInt.firstInteractableSelected.transform.name;
+                    activeItem = rInt.firstInteractableSelected as AlyxGrabInteractable;
                 }
             }
-            if (_leftInteractor != null)
+            if (lInt != null)
             {
-                s.lManual = _leftInteractor.isPerformingManualInteraction;
-                if (_leftInteractor.hasSelection && _leftInteractor.firstInteractableSelected != null)
+                s.lManual = lInt.isPerformingManualInteraction;
+                if (lInt.hasSelection && lInt.firstInteractableSelected != null)
                 {
-                    s.lHeld = _leftInteractor.firstInteractableSelected.transform.name;
+                    s.lHeld = lInt.firstInteractableSelected.transform.name;
                     if (activeItem == null)
-                        activeItem = _leftInteractor.firstInteractableSelected as AlyxGrabInteractable;
+                        activeItem = lInt.firstInteractableSelected as AlyxGrabInteractable;
                 }
             }
 
@@ -201,11 +206,14 @@ namespace BunkerVR.XR
             for (int i = 0; i < _count; i++)
                 ordered[i] = _ring[(start + i) % MaxFrames];
 
+            var rInt = (_rightHandInteractor != null && _rightHandInteractor.isActiveAndEnabled) ? _rightHandInteractor : _rightInteractor;
+            var lInt = (_leftHandInteractor != null && _leftHandInteractor.isActiveAndEnabled) ? _leftHandInteractor : _leftInteractor;
+
             AlyxGrabInteractable activeItem = null;
-            if (_rightInteractor != null && _rightInteractor.hasSelection)
-                activeItem = _rightInteractor.firstInteractableSelected as AlyxGrabInteractable;
-            if (activeItem == null && _leftInteractor != null && _leftInteractor.hasSelection)
-                activeItem = _leftInteractor.firstInteractableSelected as AlyxGrabInteractable;
+            if (rInt != null && rInt.hasSelection)
+                activeItem = rInt.firstInteractableSelected as AlyxGrabInteractable;
+            if (activeItem == null && lInt != null && lInt.hasSelection)
+                activeItem = lInt.firstInteractableSelected as AlyxGrabInteractable;
 
             var payload = new BugReportPayload
             {
@@ -249,6 +257,12 @@ namespace BunkerVR.XR
                 var v = _rightCtrl.GetComponentInChildren<AlyxVisualHandController>(true);
                 _rightVis = v != null ? v.transform : null;
             }
+            var leftHand = offset.Find("Left Hand");
+            var rightHand = offset.Find("Right Hand");
+            if (leftHand != null)
+                _leftHandInteractor = leftHand.GetComponentInChildren<NearFarInteractor>(true);
+            if (rightHand != null)
+                _rightHandInteractor = rightHand.GetComponentInChildren<NearFarInteractor>(true);
         }
     }
 }
