@@ -9,6 +9,10 @@ Wszystkie istotne zmiany w projekcie zapisujemy tutaj chronologicznie.
 - **#261 (Naprawiona teleportacja na kontrolerach i dodany gest dla hand trackingu):** zaktualizowano wszystkie 15 komponentów `TeleportationArea` w `Prototype.unity` na warstwę interakcji `Teleport` (`InteractionLayerMask`, bit 31) dla kontrolerów (prawa gałka do przodu → celowanie → puszczenie) oraz dodano `Assets/BunkerVR/Scripts/XR/HandGestureTeleport.cs` dla hand trackingu (lewa otwarta dłoń wnętrzem do góry celuje łukiem → szczypnięcie kciuk + wskazujący teleportuje; zero przypadkowych wywołań przy chwytaniu).
 - **#262 (Wyłączone zdalne chwytanie na kontrolerach i hand trackingu):** na wszystkich 4 `NearFarInteractor` (lewy/prawy kontroler oraz lewa/prawa dłoń) wyłączono `enableFarCasting` oraz wyzerowano `CurveInteractionCaster.castDistance = 0` i `raycastMask = 0`.
 - **#263 (Stopniowa, głęboko czarna winieta w ścianie):** dodano stereo-bezpieczny shader `Assets/BunkerVR/Art/Materials/House/WallFadeOverlay.shader` (`ZTest Always`, `Queue=Overlay+100`) i płynne ściemnianie w `VRPlayerBodyCollision.cs` zależne od dystansu głowy do przeszkody (`16 cm` → płynne przyciemnienie → `≤ 4 cm` pełna czerń `alpha = 1.0`).
+- **#269 (Poprawki ergonomii i geometrii sceny — #270, #271, #272):**
+  - Przesunięto `KidsWardrobe` w lewo (`X: -5.55..-4.05`) z dala od otwartych drzwi pokoju dzieci oraz rozdzielono pionowo `StorageFootlocker` i `FootlockerTrim` w bunkrze (zero Z-fightingu).
+  - Lekko poszerzono wszystkie 5 przejść drzwiowych domu z `1.10 m` do `1.24 m` (+14 cm) wraz z futrynami i skrzydłami drzwi.
+  - Przesunięto 17 przedmiotów na stołach, blatach, wyspie, komodach i biurkach bliżej przednich krawędzi, aby nie trzeba było się głęboko pochylać w VR.
 
 ## [0.1.3-bunker-greybox] — 2026-12-17 — Podziemny bunkier (Faza 2) pod włazem salonu (#255)
 
