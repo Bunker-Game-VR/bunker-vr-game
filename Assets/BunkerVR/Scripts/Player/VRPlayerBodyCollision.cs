@@ -1,53 +1,58 @@
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.XR.Interaction.Toolkit.Locomotion;
+using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 
 namespace BunkerVR.Player
 {
     /// <summary>
-    /// VR-friendly body collision & Half-Life: Alyx-style anti-wall-peek system:
-    /// 1. Keeps CharacterController centered on the player's HMD for smooth thumbstick sliding.
-    /// 2. Zero-overshoot depenetration (CapsuleCast + ComputePenetration) so walking into
-    ///    chairs, tables, or walls stops cleanly without jitter or passing through.
-    /// 3. Smooth fade-to-black overlay if the player's physical head enters a solid wall/obstacle
-    ///    (prevents peeking through walls in roomscale VR without jarring camera shakes).
+    /// VR-friendly body collision, constant floor-height lock, and Half-Life: Alyx-style gradual wall fade:
+    /// 1. Locks XR Origin Y to the active floor level (prevents climbing onto chairs/furniture and levitating)
+    ///    while still allowing physical headset crouching/jumping and intentional teleports (bunker/patio).
+    /// 2. Keeps CharacterController centered on HMD with zero-overshoot depenetration.
+    /// 3. Smoothly darkens the view to deep pitch black (ZTest Always, stereo-safe) proportionally
+    ///    as the player's physical head approaches/enters a solid wall or obstacle.
     /// </summary>
     [DefaultExecutionOrder(-250)]
     [RequireComponent(typeof(XROrigin))]
     [RequireComponent(typeof(CharacterController))]
     public class VRPlayerBodyCollision : MonoBehaviour
     {
-        [Header("Body Capsule")]
+        [Header("Body Capsule & Floor Lock")]
         [SerializeField] private float minHeight = 1.15f;
         [SerializeField] private float maxHeight = 2.00f;
         [SerializeField] private float headTopMargin = 0.14f;
         [SerializeField] private float stepClearance = 0.16f;
         [SerializeField] private LayerMask obstacleLayers = 1 << 0; // Default layer
 
-        [Header("Head-in-Wall Fade (Half-Life: Alyx Style)")]
-        [SerializeField] private float headCheckRadius = 0.09f;
-        [SerializeField] private float maxFadeAlpha = 0.92f;
-        [SerializeField] private float fadeInSpeed = 14f;
-        [SerializeField] private float fadeOutSpeed = 10f;
+        [Header("Gradual Deep-Black Wall Fade (Half-Life: Alyx Style)")]
+        [Tooltip("Distance from a wall surface where darkening begins.")]
+        [SerializeField] private float fadeStartDistance = 0.16f;
+        [Tooltip("Distance from a wall surface (or inside) where screen reaches full pitch black.")]
+        [SerializeField] private float fadeFullDistance = 0.04f;
+        [SerializeField] private float fadeSmoothSpeed = 14f;
 
         private XROrigin _xrOrigin;
         private CharacterController _cc;
+        private TeleportationProvider _teleportProvider;
         private CapsuleCollider _probeCollider;
         private readonly Collider[] _overlapBuffer = new Collider[24];
         private Vector3 _lastCameraWorldXZ;
         private bool _hasLastPos;
+        private float _lockedFloorY;
+        private bool _hasLockedFloorY;
 
-        // Lightweight stereo-safe fade quad in front of camera (disabled when alpha == 0)
         private MeshRenderer _fadeRenderer;
         private Material _fadeMaterial;
         private float _currentFadeAlpha;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-        private static readonly int ColorId = Shader.PropertyToID("_Color");
 
         private void Awake()
         {
             _xrOrigin = GetComponent<XROrigin>();
             _cc = GetComponent<CharacterController>();
+            _teleportProvider = GetComponentInChildren<TeleportationProvider>(true);
 
             var probeGo = new GameObject("_BodyCollisionProbe");
             probeGo.transform.SetParent(transform, false);
@@ -60,26 +65,40 @@ namespace BunkerVR.Player
         private void OnEnable()
         {
             _hasLastPos = false;
+            _lockedFloorY = transform.position.y;
+            _hasLockedFloorY = true;
             Application.onBeforeRender += ResolveBodyAndHands;
+            if (_teleportProvider != null)
+                _teleportProvider.locomotionEnded += OnTeleportationEnded;
         }
 
         private void OnDisable()
         {
             Application.onBeforeRender -= ResolveBodyAndHands;
-        }
-
-        /// <summary>
-        /// Resets previous-frame position tracking after an intentional teleport (e.g. bunker ladder).
-        /// </summary>
-        public void NotifyTeleported()
-        {
-            _hasLastPos = false;
+            if (_teleportProvider != null)
+                _teleportProvider.locomotionEnded -= OnTeleportationEnded;
         }
 
         private void OnDestroy()
         {
             if (_fadeMaterial != null)
                 Destroy(_fadeMaterial);
+        }
+
+        private void OnTeleportationEnded(LocomotionProvider _)
+        {
+            NotifyTeleported();
+        }
+
+        /// <summary>
+        /// Resets previous-frame position tracking and accepts the new floor Y after an intentional teleport
+        /// (e.g. bunker ladder or VR teleportation to porch/yard).
+        /// </summary>
+        public void NotifyTeleported()
+        {
+            _hasLastPos = false;
+            _lockedFloorY = transform.position.y;
+            _hasLockedFloorY = true;
         }
 
         private void Update()
@@ -92,6 +111,14 @@ namespace BunkerVR.Player
             if (_xrOrigin == null || _xrOrigin.Camera == null || _cc == null || !_cc.enabled)
                 return;
 
+            // 0. Lock XR Origin Y to the current floor level so walking into chairs/furniture NEVER lifts the player!
+            if (_hasLockedFloorY && Mathf.Abs(transform.position.y - _lockedFloorY) > 0.0005f)
+            {
+                var p = transform.position;
+                p.y = _lockedFloorY;
+                transform.position = p;
+            }
+
             var camTransform = _xrOrigin.Camera.transform;
             EnsureFadeQuad(camTransform);
 
@@ -103,7 +130,7 @@ namespace BunkerVR.Player
             _cc.center = new Vector3(localCamPos.x, targetHeight * 0.5f + _cc.skinWidth, localCamPos.z);
 
             float radius = Mathf.Max(0.18f, _cc.radius);
-            float baseY = transform.position.y;
+            float baseY = _lockedFloorY;
             float bottomSphereY = baseY + stepClearance + radius;
             float topSphereY = baseY + Mathf.Max(stepClearance + radius + 0.20f, targetHeight - radius);
 
@@ -117,7 +144,7 @@ namespace BunkerVR.Player
                 return;
             }
 
-            // 2. Pre-clamp movement BEFORE hands/interactors/render see the frame (zero jitter!)
+            // 2. Pre-clamp movement BEFORE hands/interactors/render see the frame
             Vector3 deltaXZ = currentCamXZ - _lastCameraWorldXZ;
             float dist = deltaXZ.magnitude;
             if (dist > 0.0001f && dist < 1.5f)
@@ -142,13 +169,21 @@ namespace BunkerVR.Player
                 }
             }
 
-            // 3. Depenetration safety pass (exact, zero overshoot)
+            // 3. Depenetration safety pass
             ResolveOverlaps(camTransform, radius, baseY, bottomSphereY, topSphereY);
+
+            // Re-enforce floor Y after any horizontal push
+            if (_hasLockedFloorY && Mathf.Abs(transform.position.y - _lockedFloorY) > 0.0005f)
+            {
+                var p = transform.position;
+                p.y = _lockedFloorY;
+                transform.position = p;
+            }
 
             Vector3 resolvedCam = camTransform.position;
             _lastCameraWorldXZ = new Vector3(resolvedCam.x, 0f, resolvedCam.z);
 
-            // 4. Alyx-style soft fade-to-black if physical head is still inside a solid obstacle
+            // 4. Gradual deep-black fade proportional to distance from nearest solid obstacle
             UpdateHeadWallFade(resolvedCam, baseY);
         }
 
@@ -211,22 +246,30 @@ namespace BunkerVR.Player
             if (_fadeRenderer == null || _fadeMaterial == null)
                 return;
 
-            int hits = Physics.OverlapSphereNonAlloc(headPos, headCheckRadius, _overlapBuffer, obstacleLayers, QueryTriggerInteraction.Ignore);
-            bool headInsideWall = false;
+            float closestDist = fadeStartDistance;
+            int hits = Physics.OverlapSphereNonAlloc(headPos, fadeStartDistance, _overlapBuffer, obstacleLayers, QueryTriggerInteraction.Ignore);
+
             for (int i = 0; i < hits; i++)
             {
-                if (IsSolidStaticObstacle(_overlapBuffer[i], baseY))
-                {
-                    headInsideWall = true;
-                    break;
-                }
+                var col = _overlapBuffer[i];
+                if (!IsSolidStaticObstacle(col, baseY))
+                    continue;
+
+                Vector3 closest = col.ClosestPoint(headPos);
+                float d = Vector3.Distance(headPos, closest);
+                if (d < closestDist)
+                    closestDist = d;
             }
 
-            float targetAlpha = headInsideWall ? maxFadeAlpha : 0f;
-            float speed = headInsideWall ? fadeInSpeed : fadeOutSpeed;
-            _currentFadeAlpha = Mathf.MoveTowards(_currentFadeAlpha, targetAlpha, speed * Time.deltaTime);
+            // Smooth, gradual ramp: 0 at fadeStartDistance (16cm) -> 1.0 pitch black at <= fadeFullDistance (4cm / inside wall)
+            float t = Mathf.InverseLerp(fadeStartDistance, fadeFullDistance, closestDist);
+            float targetAlpha = t * t * (3f - 2f * t); // Smoothstep curve for natural progressive darkening
 
-            if (_currentFadeAlpha <= 0.001f)
+            _currentFadeAlpha = Mathf.Lerp(_currentFadeAlpha, targetAlpha, 1f - Mathf.Exp(-fadeSmoothSpeed * Time.deltaTime));
+            if (Mathf.Abs(_currentFadeAlpha - targetAlpha) < 0.002f)
+                _currentFadeAlpha = targetAlpha;
+
+            if (_currentFadeAlpha <= 0.002f)
             {
                 if (_fadeRenderer.enabled)
                     _fadeRenderer.enabled = false;
@@ -236,11 +279,7 @@ namespace BunkerVR.Player
             if (!_fadeRenderer.enabled)
                 _fadeRenderer.enabled = true;
 
-            var col = new Color(0f, 0f, 0f, _currentFadeAlpha);
-            if (_fadeMaterial.HasProperty(BaseColorId))
-                _fadeMaterial.SetColor(BaseColorId, col);
-            else if (_fadeMaterial.HasProperty(ColorId))
-                _fadeMaterial.SetColor(ColorId, col);
+            _fadeMaterial.SetColor(BaseColorId, new Color(0f, 0f, 0f, _currentFadeAlpha));
         }
 
         private void EnsureFadeQuad(Transform camTransform)
@@ -248,19 +287,11 @@ namespace BunkerVR.Player
             if (_fadeRenderer != null)
                 return;
 
-            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            var shader = Shader.Find("BunkerVR/WallFadeOverlay");
             if (shader == null)
                 return;
 
             _fadeMaterial = new Material(shader);
-            _fadeMaterial.SetFloat("_Surface", 1f); // Transparent
-            _fadeMaterial.SetFloat("_Blend", 0f);   // Alpha
-            _fadeMaterial.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            _fadeMaterial.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-            _fadeMaterial.SetInt("_ZWrite", 0);
-            _fadeMaterial.SetInt("_Cull", (int)CullMode.Off);
-            _fadeMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            _fadeMaterial.renderQueue = (int)RenderQueue.Overlay;
             _fadeMaterial.SetColor(BaseColorId, new Color(0f, 0f, 0f, 0f));
 
             var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -268,9 +299,9 @@ namespace BunkerVR.Player
             quad.layer = 2; // Ignore Raycast
             Destroy(quad.GetComponent<Collider>());
             quad.transform.SetParent(camTransform, false);
-            quad.transform.localPosition = new Vector3(0f, 0f, 0.08f);
+            quad.transform.localPosition = new Vector3(0f, 0f, 0.12f);
             quad.transform.localRotation = Quaternion.identity;
-            quad.transform.localScale = new Vector3(0.5f, 0.5f, 1f);
+            quad.transform.localScale = new Vector3(1.2f, 1.2f, 1f);
 
             _fadeRenderer = quad.GetComponent<MeshRenderer>();
             _fadeRenderer.sharedMaterial = _fadeMaterial;

@@ -2,6 +2,14 @@
 
 Wszystkie istotne zmiany w projekcie zapisujemy tutaj chronologicznie.
 
+## [0.1.4-vr-key-fixes] — 2026-12-19 — Krytyczne poprawki po testach w goglach VR (#259)
+
+### Naprawione
+- **#260 (Stała wysokość podłogi — brak wchodzenia na meble i lewitowania):** w `Prototype.unity` ustawiono `CharacterController.stepOffset = 0`, `slopeLimit = 10` oraz w `VRPlayerBodyCollision.cs` dodano twardą blokadę poziomu podłogi (`_lockedFloorY`), aktualizowaną wyłącznie przy zamierzonej teleportacji (`TeleportationProvider.locomotionEnded` / `BunkerLadderTeleporter.NotifyTeleported()`). Fizyczne kucanie i podskoki w goglach działają bez zmian.
+- **#261 (Naprawiona teleportacja na kontrolerach i dodany gest dla hand trackingu):** zaktualizowano wszystkie 15 komponentów `TeleportationArea` w `Prototype.unity` na warstwę interakcji `Teleport` (`InteractionLayerMask`, bit 31) dla kontrolerów (prawa gałka do przodu → celowanie → puszczenie) oraz dodano `Assets/BunkerVR/Scripts/XR/HandGestureTeleport.cs` dla hand trackingu (lewa otwarta dłoń wnętrzem do góry celuje łukiem → szczypnięcie kciuk + wskazujący teleportuje; zero przypadkowych wywołań przy chwytaniu).
+- **#262 (Wyłączone zdalne chwytanie na kontrolerach i hand trackingu):** na wszystkich 4 `NearFarInteractor` (lewy/prawy kontroler oraz lewa/prawa dłoń) wyłączono `enableFarCasting` oraz wyzerowano `CurveInteractionCaster.castDistance = 0` i `raycastMask = 0`.
+- **#263 (Stopniowa, głęboko czarna winieta w ścianie):** dodano stereo-bezpieczny shader `Assets/BunkerVR/Art/Materials/House/WallFadeOverlay.shader` (`ZTest Always`, `Queue=Overlay+100`) i płynne ściemnianie w `VRPlayerBodyCollision.cs` zależne od dystansu głowy do przeszkody (`16 cm` → płynne przyciemnienie → `≤ 4 cm` pełna czerń `alpha = 1.0`).
+
 ## [0.1.3-bunker-greybox] — 2026-12-17 — Podziemny bunkier (Faza 2) pod włazem salonu (#255)
 
 ### Dodane / Zmienione
